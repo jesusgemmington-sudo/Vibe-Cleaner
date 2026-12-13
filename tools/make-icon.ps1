@@ -19,10 +19,29 @@ $images = foreach ($s in $sizes) {
     $fmt = New-Object Drawing.StringFormat; $fmt.Alignment = 'Center'; $fmt.LineAlignment = 'Center'
     $g.DrawString('V', $font, (New-Object Drawing.SolidBrush $cyan), (New-Object Drawing.RectangleF 0, ($s * 0.04), $s, $s), $fmt)
     $g.Dispose()
-    $ms = New-Object IO.MemoryStream; $bmp.Save($ms, [Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+    $ms = New-Object IO.MemoryStream
+    if ($s -ge 256) {
+        # Only the 256 px entry is PNG; that is the one size every Windows version reads as PNG.
+        $bmp.Save($ms, [Drawing.Imaging.ImageFormat]::Png)
+    } else {
+        # Classic 32-bit DIB entry: header (height doubled), bottom-up BGRA pixels, then the AND mask.
+        $bw = New-Object IO.BinaryWriter $ms
+        $bw.Write([UInt32]40); $bw.Write([Int32]$s); $bw.Write([Int32]($s * 2))
+        $bw.Write([UInt16]1); $bw.Write([UInt16]32); $bw.Write([UInt32]0)
+        $maskStride = [int]([Math]::Ceiling($s / 32.0) * 4)
+        $bw.Write([UInt32]($s * $s * 4 + $maskStride * $s)); $bw.Write([Int32]0); $bw.Write([Int32]0); $bw.Write([UInt32]0); $bw.Write([UInt32]0)
+        for ($y = $s - 1; $y -ge 0; $y--) { for ($x = 0; $x -lt $s; $x++) {
+            $c = $bmp.GetPixel($x, $y); $bw.Write([byte]$c.B); $bw.Write([byte]$c.G); $bw.Write([byte]$c.R); $bw.Write([byte]$c.A) } }
+        for ($y = $s - 1; $y -ge 0; $y--) {
+            $row = New-Object byte[] $maskStride
+            for ($x = 0; $x -lt $s; $x++) { if ($bmp.GetPixel($x, $y).A -eq 0) { $row[$x -shr 3] = $row[$x -shr 3] -bor (0x80 -shr ($x -band 7)) } }
+            $bw.Write($row) }
+        $bw.Flush()
+    }
+    $bmp.Dispose()
     , $ms.ToArray()
 }
-# ICO container with PNG-compressed entries.
+# ICO container: bitmap entries for the small sizes, PNG for 256.
 $fs = [IO.File]::Create($out); $w = New-Object IO.BinaryWriter $fs
 $w.Write([UInt16]0); $w.Write([UInt16]1); $w.Write([UInt16]$sizes.Count)
 $offset = 6 + 16 * $sizes.Count
