@@ -306,7 +306,7 @@ namespace VibeCleaner
             if (!dryRun)
             {
                 string msg = "Clean " + selected.Count + " selected item(s)?\n\nFiles are deleted permanently (not moved to the Recycle Bin).";
-                if (MessageBox.Show(this, msg, "Vibe Cleaner", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                if (DarkMessageBox.Show(this, msg, "Vibe Cleaner", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 SaveSelection();
                 App.Log("Manual clean started");
             }
@@ -399,7 +399,7 @@ namespace VibeCleaner
             var sel = lvReg.Items.Cast<ListViewItem>().Where(i => i.Checked).Select(i => (RegIssue)i.Tag).ToList();
             if (sel.Count == 0) { SetStatus("Nothing selected - run Scan first."); return; }
             string q = "Remove " + sel.Count + " registry entr" + (sel.Count == 1 ? "y" : "ies") + "?\n\nA backup will be saved to:\n" + App.BackupDir;
-            if (MessageBox.Show(this, q, "Vibe Cleaner", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (DarkMessageBox.Show(this, q, "Vibe Cleaner", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
 
             SetBusy(true);
             if (chkRestorePoint.Checked)
@@ -410,7 +410,7 @@ namespace VibeCleaner
                 if (!ok)
                 {
                     App.Log("Restore point failed: " + rpOut);
-                    var a = MessageBox.Show(this, "Windows could not create a restore point (System Protection may be turned off for C:).\n\nContinue with the .reg backup only?",
+                    var a = DarkMessageBox.Show(this, "Windows could not create a restore point (System Protection may be turned off for C:).\n\nContinue with the .reg backup only?",
                         "Vibe Cleaner", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                     if (a != DialogResult.Yes) { SetBusy(false); SetStatus("Cancelled - nothing changed."); return; }
                 }
@@ -422,7 +422,7 @@ namespace VibeCleaner
             if (backup == null)
             {
                 SetBusy(false);
-                MessageBox.Show(this, "The backup failed, so nothing was changed.\n\n" + err, "Vibe Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                DarkMessageBox.Show(this, "The backup failed, so nothing was changed.\n\n" + err, "Vibe Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 SetStatus("Backup failed - nothing changed.");
                 return;
             }
@@ -437,12 +437,12 @@ namespace VibeCleaner
             using (var dlg = new OpenFileDialog { InitialDirectory = App.BackupDir, Filter = "Registry backup (*.reg)|*.reg", Title = "Choose a Vibe Cleaner backup to restore" })
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
-                if (MessageBox.Show(this, "Import " + Path.GetFileName(dlg.FileName) + " back into the registry?", "Vibe Cleaner",
+                if (DarkMessageBox.Show(this, "Import " + Path.GetFileName(dlg.FileName) + " back into the registry?", "Vibe Cleaner",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 string output;
                 bool ok = RegBackup.Import(dlg.FileName, out output);
                 App.Log("Registry restore " + (ok ? "OK: " : "FAILED: ") + dlg.FileName);
-                MessageBox.Show(this, ok ? "Backup restored." : "Restore failed:\n" + output.Trim() + (App.IsAdmin ? "" : "\n\nBackups that contain HKLM keys need administrator rights."),
+                DarkMessageBox.Show(this, ok ? "Backup restored." : "Restore failed:\n" + output.Trim() + (App.IsAdmin ? "" : "\n\nBackups that contain HKLM keys need administrator rights."),
                     "Vibe Cleaner", MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Error);
             }
         }
@@ -500,7 +500,7 @@ namespace VibeCleaner
             }
             else code = App.RunHidden("schtasks.exe", "/Delete /F /TN \"" + App.TaskName + "\"", out output);
 
-            MessageBox.Show(this, code == 0
+            DarkMessageBox.Show(this, code == 0
                     ? (create ? "Scheduled. Vibe Cleaner will clean your current selection every Sunday at 12:00.\n\nKeep VibeCleaner.exe in its current folder." : "Schedule removed.")
                     : "Task Scheduler reported an error:\n" + output.Trim(),
                 "Vibe Cleaner", MessageBoxButtons.OK, code == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Error);

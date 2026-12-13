@@ -643,24 +643,24 @@ namespace VibeCleaner
             {
                 if (p.Hive == RegistryHive.LocalMachine && !App.IsAdmin)
                 {
-                    MessageBox.Show(this, "This entry is system-wide. Restart Vibe Cleaner as administrator to remove it.", "Vibe Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    DarkMessageBox.Show(this, "This entry is system-wide. Restart Vibe Cleaner as administrator to remove it.", "Vibe Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
-                if (MessageBox.Show(this, p.Name + "'s uninstaller no longer exists, so it can't be uninstalled normally.\n\nRemove it from the programs list? A .reg backup is saved first.",
+                if (DarkMessageBox.Show(this, p.Name + "'s uninstaller no longer exists, so it can't be uninstalled normally.\n\nRemove it from the programs list? A .reg backup is saved first.",
                         "Vibe Cleaner", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 string err = ProgramScanner.RemoveEntry(p);
-                if (err != null) MessageBox.Show(this, "Couldn't remove the entry: " + err, "Vibe Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (err != null) DarkMessageBox.Show(this, "Couldn't remove the entry: " + err, "Vibe Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 else { progs.Remove(p); PopulatePrograms(); SetStatus("Removed " + p.Name + " from the list. " + ProgSummary()); }
                 return;
             }
 
-            if (MessageBox.Show(this, "Run the uninstaller for " + p.Name + "?", "Vibe Cleaner", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (DarkMessageBox.Show(this, "Run the uninstaller for " + p.Name + "?", "Vibe Cleaner", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             Process proc;
             try { proc = ProgramScanner.LaunchUninstaller(p); }
             catch (Win32Exception ex)
             {
                 if (ex.NativeErrorCode != 1223)   // 1223 = UAC prompt cancelled
-                    MessageBox.Show(this, "Couldn't start the uninstaller: " + ex.Message, "Vibe Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    DarkMessageBox.Show(this, "Couldn't start the uninstaller: " + ex.Message, "Vibe Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
@@ -674,11 +674,11 @@ namespace VibeCleaner
             if (!stillInstalled && p.Location != null && Directory.Exists(p.Location) && PathUtil.IsSpecificFolder(p.Location))
             {
                 long left = await Task.Run(() => ProgramScanner.DirSize(p.Location));
-                if (left > 0 && MessageBox.Show(this, p.Name + " was uninstalled, but it left " + App.FormatBytes(left) + " behind in:\n\n" + p.Location +
+                if (left > 0 && DarkMessageBox.Show(this, p.Name + " was uninstalled, but it left " + App.FormatBytes(left) + " behind in:\n\n" + p.Location +
                         "\n\nMove that folder to the Recycle Bin?", "Vibe Cleaner", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                 {
                     string err = ProgramScanner.Recycle(p.Location, false);
-                    if (err != null) MessageBox.Show(this, "Couldn't remove the leftover folder: " + err, "Vibe Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    if (err != null) DarkMessageBox.Show(this, "Couldn't remove the leftover folder: " + err, "Vibe Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
             await ScanProgramsAsync(stillInstalled
@@ -696,7 +696,7 @@ namespace VibeCleaner
             string q = "Move " + sel.Count + " item(s), " + App.FormatBytes(total) + ", to the Recycle Bin?\n\n" + names +
                        "\n\nStart Menu and Desktop shortcuts pointing to these folders are removed too. Check what each one is first - " +
                        "you can restore anything from the Recycle Bin.";
-            if (MessageBox.Show(this, q, "Vibe Cleaner", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (DarkMessageBox.Show(this, q, "Vibe Cleaner", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
 
             var errors = new List<string>();
             long freed = 0;
@@ -713,7 +713,7 @@ namespace VibeCleaner
             PopulatePrograms();
             SetStatus("Moved " + App.FormatBytes(freed) + " to the Recycle Bin (empty it from the Cleaner tab to free the space).  " + ProgSummary());
             if (errors.Count > 0)
-                MessageBox.Show(this, "Some items weren't moved:\n\n" + string.Join("\n", errors), "Vibe Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                DarkMessageBox.Show(this, "Some items weren't moved:\n\n" + string.Join("\n", errors), "Vibe Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         void OpenSelectedLocation()
