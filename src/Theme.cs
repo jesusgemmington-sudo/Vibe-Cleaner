@@ -342,10 +342,22 @@ namespace VibeCleaner
             int mid = Height / 2;
             var flagsC = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine;
 
-            // Logo: cyan tile with a white "V".
-            var logo = new Rectangle(px(16), mid - px(13), px(26), px(26));
-            using (var b = new SolidBrush(Theme.Accent)) g.FillRectangle(b, logo);
-            TextRenderer.DrawText(g, "V", logoFont, logo, Theme.Text, flagsC);
+            // Logo: black rounded tile with a cyan outline and "V" (same as the app icon).
+            var logo = new Rectangle(px(16), mid - px(14), px(28), px(28));
+            int rad = px(5);
+            using (var path = new System.Drawing.Drawing2D.GraphicsPath())
+            {
+                path.AddArc(logo.Left, logo.Top, rad * 2, rad * 2, 180, 90);
+                path.AddArc(logo.Right - rad * 2, logo.Top, rad * 2, rad * 2, 270, 90);
+                path.AddArc(logo.Right - rad * 2, logo.Bottom - rad * 2, rad * 2, rad * 2, 0, 90);
+                path.AddArc(logo.Left, logo.Bottom - rad * 2, rad * 2, rad * 2, 90, 90);
+                path.CloseFigure();
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.FillPath(Brushes.Black, path);
+                using (var pen = new Pen(Theme.Accent, Math.Max(1.5f, px(2)))) g.DrawPath(pen, path);
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.Default;
+            }
+            TextRenderer.DrawText(g, "V", logoFont, logo, Theme.Accent, flagsC);
 
             int x = logo.Right + px(10);
             var ts = TextRenderer.MeasureText(g, "Vibe Cleaner", titleFont);

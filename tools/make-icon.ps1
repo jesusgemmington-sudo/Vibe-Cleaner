@@ -1,4 +1,4 @@
-# Regenerates src\app.ico: a cyan (#0099CC) tile with a white "V".
+# Regenerates src\app.ico: a black tile with a cyan (#0099CC) outline and "V".
 Add-Type -AssemblyName System.Drawing
 $out = Join-Path $PSScriptRoot '..\src\app.ico'
 $sizes = 16, 24, 32, 48, 64, 128, 256
@@ -12,10 +12,12 @@ $images = foreach ($s in $sizes) {
     $path.AddArc(0, 0, $r * 2, $r * 2, 180, 90); $path.AddArc($s - $r * 2 - 1, 0, $r * 2, $r * 2, 270, 90)
     $path.AddArc($s - $r * 2 - 1, $s - $r * 2 - 1, $r * 2, $r * 2, 0, 90); $path.AddArc(0, $s - $r * 2 - 1, $r * 2, $r * 2, 90, 90)
     $path.CloseFigure()
-    $g.FillPath((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(0x00, 0x99, 0xCC))), $path)
+    $cyan = [Drawing.Color]::FromArgb(0x00, 0x99, 0xCC)
+    $g.FillPath([Drawing.Brushes]::Black, $path)
+    $g.DrawPath((New-Object Drawing.Pen $cyan, ([Math]::Max(1.0, $s * 0.045))), $path)
     $font = New-Object Drawing.Font 'Segoe UI', ($s * 0.62), ([Drawing.FontStyle]::Bold), ([Drawing.GraphicsUnit]::Pixel)
     $fmt = New-Object Drawing.StringFormat; $fmt.Alignment = 'Center'; $fmt.LineAlignment = 'Center'
-    $g.DrawString('V', $font, [Drawing.Brushes]::White, (New-Object Drawing.RectangleF 0, ($s * 0.04), $s, $s), $fmt)
+    $g.DrawString('V', $font, (New-Object Drawing.SolidBrush $cyan), (New-Object Drawing.RectangleF 0, ($s * 0.04), $s, $s), $fmt)
     $g.Dispose()
     $ms = New-Object IO.MemoryStream; $bmp.Save($ms, [Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
     , $ms.ToArray()
