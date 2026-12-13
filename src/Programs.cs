@@ -508,9 +508,9 @@ namespace VibeCleaner
             "Installer files in Downloads"
         };
 
-        TabPage BuildProgramsTab()
+        Panel BuildProgramsTab()
         {
-            var page = new TabPage("Programs") { Padding = new Padding(Px(8)), UseVisualStyleBackColor = true };
+            var page = new Panel();
 
             var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = false, Padding = new Padding(0, 0, 0, Px(6)) };
             top.Controls.Add(new Label { Text = "Show:", AutoSize = true, Margin = new Padding(0, Px(7), Px(4), 0) });
@@ -524,11 +524,12 @@ namespace VibeCleaner
             txtProgFilter.TextChanged += (s, e) => PopulatePrograms();
             top.Controls.Add(txtProgFilter);
 
-            lvProg = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = true, ShowItemToolTips = true, HideSelection = false };
+            lvProg = new DarkListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = true, ShowItemToolTips = true, HideSelection = false };
             var cols = new[] { "Name", "Size", "Publisher", "Status", "Location", "Date" };
             var widths = new[] { 260, 85, 150, 200, 300, 85 };
             for (int i = 0; i < cols.Length; i++) lvProg.Columns.Add(cols[i], Px(widths[i]));
             lvProg.Columns[1].TextAlign = HorizontalAlignment.Right;
+            Theme.StyleListView(lvProg, Px);
             lvProg.ColumnClick += (s, e) =>
             {
                 if (progSortCol == e.Column) progSortDesc = !progSortDesc;
@@ -540,7 +541,7 @@ namespace VibeCleaner
 
             var bar = ButtonBar();
             btnProgScan = Btn("Scan", async (s, e) => await ScanProgramsAsync(null));
-            btnUninstall = Btn("Uninstall...", async (s, e) => await UninstallSelectedAsync());
+            btnUninstall = Btn("Uninstall...", async (s, e) => await UninstallSelectedAsync()); Theme.MarkPrimary(btnUninstall);
             btnRecycle = Btn("Move to Recycle Bin...", (s, e) => RecycleSelected());
             btnOpenLoc = Btn("Open location", (s, e) => OpenSelectedLocation());
             var hint = new Label { AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(Px(12), Px(9), 0, 0), Text = "Click a column header to sort." };
@@ -600,7 +601,7 @@ namespace VibeCleaner
                     p.Name, p.Size >= 0 ? App.FormatBytes(p.Size) : "?", p.Publisher ?? "", p.Status ?? "",
                     p.Location ?? "", p.Date == default(DateTime) ? "" : p.Date.ToString("yyyy-MM-dd")
                 }, groups[(int)p.Kind]) { Tag = p, ToolTipText = p.Path ?? p.Location ?? p.Name };
-                if (p.BrokenUninstaller || p.Kind == ProgKind.Unregistered) it.ForeColor = Color.FromArgb(160, 80, 0);
+                if (p.BrokenUninstaller || p.Kind == ProgKind.Unregistered) it.ForeColor = Theme.Warning;
                 lvProg.Items.Add(it);
             }
             lvProg.EndUpdate();

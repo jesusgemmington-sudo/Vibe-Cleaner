@@ -34,6 +34,7 @@ namespace VibeCleaner
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            Theme.EnableDarkControls();
             Application.Run(new MainForm());
             return 0;
         }
@@ -159,23 +160,34 @@ namespace VibeCleaner
             StartPosition = FormStartPosition.CenterScreen;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
-            lblStatus = new Label { Dock = DockStyle.Bottom, Height = Px(28), TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(Px(8), 0, 0, 0) };
+            BackColor = Theme.Bg;
+            ForeColor = Theme.Text;
+            Theme.TitleBar(this);
 
-            var tabs = new TabControl { Dock = DockStyle.Fill };
-            tabs.TabPages.Add(BuildCleanerTab());
-            var programsPage = BuildProgramsTab();
-            tabs.TabPages.Add(programsPage);
-            tabs.TabPages.Add(BuildRegistryTab());
-            tabs.TabPages.Add(BuildToolsTab());
-            // Scan programs the first time the tab is opened.
-            tabs.SelectedIndexChanged += async (s, e) =>
+            lblStatus = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(Px(14), 0, 0, 0), ForeColor = Theme.Muted };
+            var statusBar = new Panel { Dock = DockStyle.Bottom, Height = Px(32), BackColor = Theme.Panel };
+            statusBar.Paint += (s, e) => { using (var pen = new Pen(Theme.Border)) e.Graphics.DrawLine(pen, 0, 0, statusBar.Width, 0); };
+            statusBar.Controls.Add(lblStatus);
+
+            // Custom tab strip + page host (the stock TabControl can't be themed dark).
+            var pages = new[] { Page(BuildCleanerTab()), Page(BuildProgramsTab()), Page(BuildRegistryTab()), Page(BuildToolsTab()) };
+            var host = new Panel { Dock = DockStyle.Fill, Padding = new Padding(Px(16), Px(14), Px(16), Px(12)) };
+            foreach (var p in pages) host.Controls.Add(p);
+            var strip = new TabStrip(Px, Font);
+            foreach (var t in new[] { "Cleaner", "Programs", "Registry", "Tools" }) strip.AddTab(t);
+            strip.SelectedChanged += async i =>
             {
-                if (tabs.SelectedTab == programsPage && progs.Count == 0 && !busy) await ScanProgramsAsync(null);
+                for (int k = 0; k < pages.Length; k++) pages[k].Visible = k == i;
+                // Scan programs the first time the tab is opened.
+                if (i == 1 && progs.Count == 0 && !busy) await ScanProgramsAsync(null);
             };
+            strip.SelectedIndex = 0;
 
-            Controls.Add(tabs);                       // Fill first, edges after (WinForms docks in reverse order)
+            Controls.Add(host);                       // Fill first, edges after (WinForms docks in reverse order)
             if (!App.IsAdmin) Controls.Add(BuildAdminBanner());
-            Controls.Add(lblStatus);
+            Controls.Add(strip);
+            Controls.Add(statusBar);
+            Theme.Apply(this);
 
             SetStatus("Ready. Click Analyze to see how much space can be freed.");
             FormClosing += (s, e) => SaveSelection();
@@ -185,23 +197,33 @@ namespace VibeCleaner
 
         ListView NewListView(string[] cols, int[] widths)
         {
-            var lv = new ListView
+            var lv = new DarkListView
             {
                 Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true,
                 ShowItemToolTips = true, HeaderStyle = ColumnHeaderStyle.Nonclickable
             };
             for (int i = 0; i < cols.Length; i++) lv.Columns.Add(cols[i], Px(widths[i]));
+            Theme.StyleListView(lv, Px);
             return lv;
+        }
+
+        // Wraps a tab's content so it can be shown/hidden by the tab strip.
+        static Panel Page(Control content)
+        {
+            content.Dock = DockStyle.Fill;
+            var p = new Panel { Dock = DockStyle.Fill, Visible = false };
+            p.Controls.Add(content);
+            return p;
         }
 
         FlowLayoutPanel ButtonBar()
         {
-            return new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Padding = new Padding(0, Px(6), 0, 0) };
+            return new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Padding = new Padding(0, Px(10), 0, 0) };
         }
 
         Button Btn(string text, EventHandler onClick)
         {
-            var b = new Button { Text = text, AutoSize = true, FlatStyle = FlatStyle.System, Padding = new Padding(Px(10), Px(3), Px(10), Px(3)) };
+            var b = new Button { Text = text, AutoSize = true, Padding = new Padding(Px(12), Px(4), Px(12), Px(4)), Margin = new Padding(0, 0, Px(8), 0) };
             b.Click += onClick;
             return b;
         }
@@ -219,11 +241,11 @@ namespace VibeCleaner
 
         Panel BuildAdminBanner()
         {
-            var p = new Panel { Dock = DockStyle.Top, Height = Px(40), BackColor = Color.FromArgb(255, 243, 205), Padding = new Padding(Px(8), Px(6), Px(8), Px(6)) };
+            var p = new Panel { Dock = DockStyle.Top, Height = Px(42), BackColor = Theme.AccentSoft, Padding = new Padding(Px(16), Px(6), Px(16), Px(6)) };
             var btn = Btn("Restart as administrator", (s, e) => App.RestartElevated());
             btn.Dock = DockStyle.Right;
-            btn.BackColor = SystemColors.Control;
-            var lbl = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.Black,
+            Theme.MarkPrimary(btn);
+            var lbl = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Text,
                 Text = "Running without admin rights - system-wide items (Windows temp, system error reports, HKLM registry, Tools) are disabled." };
             p.Controls.Add(lbl);
             p.Controls.Add(btn);
@@ -232,9 +254,9 @@ namespace VibeCleaner
 
         // ---------- Cleaner tab ----------
 
-        TabPage BuildCleanerTab()
+        Panel BuildCleanerTab()
         {
-            var page = new TabPage("Cleaner") { Padding = new Padding(Px(8)), UseVisualStyleBackColor = true };
+            var page = new Panel();
             lvClean = NewListView(new[] { "Item", "Size", "Notes" }, new[] { 320, 190, 320 });
             lvClean.ItemCheck += (s, e) =>
             {
@@ -243,7 +265,7 @@ namespace VibeCleaner
 
             var bar = ButtonBar();
             btnAnalyze = Btn("Analyze", async (s, e) => await RunCleanerAsync(true));
-            btnClean = Btn("Clean selected", async (s, e) => await RunCleanerAsync(false));
+            btnClean = Btn("Clean selected", async (s, e) => await RunCleanerAsync(false)); Theme.MarkPrimary(btnClean);
             var lnk = new LinkLabel { Text = "Reset to recommended", AutoSize = true, Margin = new Padding(Px(12), Px(9), 0, 0) };
             lnk.LinkClicked += (s, e) => { foreach (ListViewItem it in lvClean.Items) it.Checked = ((CleanTask)it.Tag).DefaultOn; };
             bar.Controls.AddRange(new Control[] { btnAnalyze, btnClean, lnk });
@@ -264,7 +286,7 @@ namespace VibeCleaner
                 ListViewGroup g;
                 if (!groups.TryGetValue(t.Group, out g)) { g = new ListViewGroup(t.Group, t.Group); groups[t.Group] = g; lvClean.Groups.Add(g); }
                 var it = new ListViewItem(new[] { t.Name, "", t.Available ? "" : "Requires administrator" }, g) { Tag = t, ToolTipText = t.Description };
-                if (!t.Available) it.ForeColor = SystemColors.GrayText;
+                if (!t.Available) it.ForeColor = Theme.Faint;
                 lvClean.Items.Add(it);
                 it.Checked = t.Available && (saved != null ? saved.Contains(t.Id) : t.DefaultOn);
             }
@@ -319,12 +341,12 @@ namespace VibeCleaner
 
         // ---------- Registry tab ----------
 
-        TabPage BuildRegistryTab()
+        Panel BuildRegistryTab()
         {
-            var page = new TabPage("Registry") { Padding = new Padding(Px(8)), UseVisualStyleBackColor = true };
+            var page = new Panel();
             var info = new Label
             {
-                Dock = DockStyle.Top, Height = Px(62),
+                Dock = DockStyle.Top, Height = Px(70), ForeColor = Theme.Muted,
                 Text = "Scans only a few low-risk locations for leftovers that point to programs which no longer exist: startup entries, " +
                        "App Paths, 'Open with' registrations and the program-name cache. Anything uncertain (USB/network drives, unreadable paths) is ignored. " +
                        "Every fix is exported to a .reg backup first and can be undone with 'Restore a backup'. " +
@@ -334,11 +356,11 @@ namespace VibeCleaner
 
             var bar = ButtonBar();
             btnScan = Btn("Scan", async (s, e) => await ScanRegistryAsync(null));
-            btnFix = Btn("Fix selected...", async (s, e) => await FixRegistryAsync());
+            btnFix = Btn("Fix selected...", async (s, e) => await FixRegistryAsync()); Theme.MarkPrimary(btnFix);
             btnRestore = Btn("Restore a backup...", (s, e) => RestoreBackup());
             chkRestorePoint = new CheckBox
             {
-                Text = "Also create a System Restore point", AutoSize = true, Checked = App.IsAdmin, Enabled = App.IsAdmin,
+                Text = "Also create a System Restore point", AutoSize = true, Checked = App.IsAdmin, Visible = App.IsAdmin,
                 Margin = new Padding(Px(12), Px(8), 0, 0)
             };
             bar.Controls.AddRange(new Control[] { btnScan, btnFix, btnRestore, chkRestorePoint });
@@ -427,9 +449,9 @@ namespace VibeCleaner
 
         // ---------- Tools tab ----------
 
-        TabPage BuildToolsTab()
+        Panel BuildToolsTab()
         {
-            var page = new TabPage("Tools") { UseVisualStyleBackColor = true };
+            var page = new Panel();
             var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(Px(12)) };
 
             AddTool(flow, "Clean up Windows Update files", "Runs DISM /StartComponentCleanup, Microsoft's supported way to remove superseded update components. Often frees several GB; takes 5-15 minutes.", true,
