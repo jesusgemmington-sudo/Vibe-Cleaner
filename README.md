@@ -2,6 +2,12 @@
 
 A small (~60 KB), single-file Windows 11 cleaner. It doesn't need an installer, has no dependencies, doesn't run in the background and sends no telemetry.
 
+## Download
+
+Get `VibeCleaner.exe` from the [latest release](https://github.com/jesusgemmington-sudo/Vibe-Cleaner/releases/latest) and run it. You don't need to install anything; Windows 11 already includes the .NET Framework 4.8 it uses.
+
+The exe isn't code-signed, so Windows SmartScreen may say "Windows protected your PC". To run it anyway, click **More info**, then **Run anyway**. If you'd rather not, you can build it yourself from source (below). You can also compare the exe's SHA-256 with the one listed in the release notes.
+
 ## Build
 
 ```
@@ -40,3 +46,7 @@ Logs, your saved selection and registry backups are kept in `%LOCALAPPDATA%\Vibe
 - If it can't parse a command line with certainty, it leaves the entry alone.
 - Before any change it exports a `.reg` backup. If the backup fails, nothing is changed. You can also create an optional System Restore point.
 - You can undo a fix with **Restore a backup...**.
+
+## License
+
+[MIT](LICENSE). Provided as is, with no warranty. You use it at your own risk.
