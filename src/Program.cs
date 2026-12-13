@@ -115,6 +115,11 @@ namespace VibeCleaner
             try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); } catch { }
         }
 
+        public static void Shell(string target, string args)
+        {
+            try { Process.Start(new ProcessStartInfo(target, args) { UseShellExecute = true }); } catch { }
+        }
+
         public static bool CreateRestorePoint(out string output)
         {
             return RunHidden("powershell.exe",
@@ -133,7 +138,7 @@ namespace VibeCleaner
         }
     }
 
-    class MainForm : Form
+    partial class MainForm : Form
     {
         readonly float scale;
         ListView lvClean, lvReg;
@@ -158,8 +163,15 @@ namespace VibeCleaner
 
             var tabs = new TabControl { Dock = DockStyle.Fill };
             tabs.TabPages.Add(BuildCleanerTab());
+            var programsPage = BuildProgramsTab();
+            tabs.TabPages.Add(programsPage);
             tabs.TabPages.Add(BuildRegistryTab());
             tabs.TabPages.Add(BuildToolsTab());
+            // Scan programs the first time the tab is opened.
+            tabs.SelectedIndexChanged += async (s, e) =>
+            {
+                if (tabs.SelectedTab == programsPage && progs.Count == 0 && !busy) await ScanProgramsAsync(null);
+            };
 
             Controls.Add(tabs);                       // Fill first, edges after (WinForms docks in reverse order)
             if (!App.IsAdmin) Controls.Add(BuildAdminBanner());
@@ -199,8 +211,10 @@ namespace VibeCleaner
         void SetBusy(bool b)
         {
             busy = b;
-            foreach (var c in new Control[] { btnAnalyze, btnClean, btnScan, btnFix, btnRestore }) c.Enabled = !b;
+            foreach (var c in new Control[] { btnAnalyze, btnClean, btnScan, btnFix, btnRestore, btnProgScan, btnUninstall, btnRecycle, btnOpenLoc })
+                if (c != null) c.Enabled = !b;
             UseWaitCursor = b;
+            if (!b) UpdateProgButtons();
         }
 
         Panel BuildAdminBanner()

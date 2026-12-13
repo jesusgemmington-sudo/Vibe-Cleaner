@@ -352,24 +352,75 @@ namespace VibeCleaner
         public static bool IsSafeRoot(string dir, Spec spec)
         {
             if (!spec.Recurse || !spec.MatchAll) return true;
+            return IsSpecificFolder(dir);
+        }
+
+        static string[] protectedFolders;
+
+        // True only for a folder that is not a drive root, not an important Windows/user folder,
+        // and not a parent of one. Used before deleting or recycling whole folders.
+        public static bool IsSpecificFolder(string dir)
+        {
             string full;
             try { full = System.IO.Path.GetFullPath(dir).TrimEnd('\\'); } catch { return false; }
             if (full.Length <= 3) return false;
-            var forbidden = new[] {
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                Environment.GetFolderPath(Environment.SpecialFolder.Windows),
-                Environment.GetFolderPath(Environment.SpecialFolder.System),
-                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
-                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
-            };
-            foreach (var f in forbidden)
-                if (!string.IsNullOrEmpty(f) && string.Equals(f.TrimEnd('\\'), full, StringComparison.OrdinalIgnoreCase)) return false;
+            if (protectedFolders == null)
+            {
+                var sf = new[] {
+                    Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.Windows, Environment.SpecialFolder.System,
+                    Environment.SpecialFolder.SystemX86, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86,
+                    Environment.SpecialFolder.CommonProgramFiles, Environment.SpecialFolder.CommonProgramFilesX86,
+                    Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.LocalApplicationData,
+                    Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.Desktop,
+                    Environment.SpecialFolder.CommonDesktopDirectory, Environment.SpecialFolder.StartMenu, Environment.SpecialFolder.CommonStartMenu,
+                    Environment.SpecialFolder.MyPictures, Environment.SpecialFolder.MyMusic, Environment.SpecialFolder.MyVideos,
+                };
+                var list = sf.Select(f => Environment.GetFolderPath(f)).ToList();
+                list.Add(Downloads);
+                list.Add(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs"));
+                protectedFolders = list.Where(f => !string.IsNullOrEmpty(f)).Select(f => f.TrimEnd('\\')).ToArray();
+            }
+            foreach (var f in protectedFolders)
+            {
+                if (string.Equals(f, full, StringComparison.OrdinalIgnoreCase)) return false;
+                if (f.StartsWith(full + "\\", StringComparison.OrdinalIgnoreCase)) return false;   // a parent of a protected folder
+            }
             return true;
+        }
+
+        // A real local disk. Excludes USB/network drives and cloud drives such as Google Drive,
+        // which mounts as a "fixed" FAT32 drive but fetches files over the network.
+        public static bool IsLocalDisk(string path)
+        {
+            try
+            {
+                var d = new DriveInfo(System.IO.Path.GetPathRoot(path));
+                return d.DriveType == DriveType.Fixed && d.IsReady && (d.DriveFormat == "NTFS" || d.DriveFormat == "ReFS");
+            }
+            catch { return false; }
+        }
+
+        // Cloud "online-only" placeholders (OneDrive, Google Drive, Dropbox): touching their contents downloads them.
+        const FileAttributes CloudOnly = FileAttributes.Offline | (FileAttributes)0x40000 /*RecallOnOpen*/ | (FileAttributes)0x400000 /*RecallOnDataAccess*/;
+        public static bool IsCloudPlaceholder(FileSystemInfo f) { return (f.Attributes & CloudOnly) != 0; }
+
+        [DllImport("shell32.dll")]
+        static extern int SHGetKnownFolderPath([MarshalAs(UnmanagedType.LPStruct)] Guid rfid, uint flags, IntPtr token, out IntPtr path);
+
+        // The real Downloads folder, even if the user moved it.
+        public static string Downloads
+        {
+            get
+            {
+                IntPtr p;
+                if (SHGetKnownFolderPath(new Guid("374DE290-123F-4565-9164-39C4925E467B"), 0, IntPtr.Zero, out p) == 0)
+                {
+                    string s = Marshal.PtrToStringUni(p);
+                    Marshal.FreeCoTaskMem(p);
+                    return s;
+                }
+                return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            }
         }
     }
 }

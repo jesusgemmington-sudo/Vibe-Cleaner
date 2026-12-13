@@ -146,12 +146,7 @@ namespace VibeCleaner
 
         public static bool IsDefinitelyMissing(string path)
         {
-            try
-            {
-                var drive = new DriveInfo(path.Substring(0, 3));
-                if (drive.DriveType != DriveType.Fixed || !drive.IsReady) return false;
-            }
-            catch { return false; }
+            if (!PathUtil.IsLocalDisk(path)) return false;
             if (GetFileAttributesW(path) != 0xFFFFFFFF) return false;
             int err = Marshal.GetLastWin32Error();
             return err == 2 || err == 3;   // ERROR_FILE_NOT_FOUND / ERROR_PATH_NOT_FOUND
